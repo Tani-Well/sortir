@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Photo Sorter Pro - Fixed</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+</head>
+<body class="bg-gray-900 text-white min-h-screen p-4 md:p-8">
+
+    <div class="max-w-5xl mx-auto">
+        <h1 class="text-3xl font-bold mb-2 text-center text-blue-400">📸 Photo Sorter</h1>
+        <p class="text-center text-gray-400 mb-8 text-sm">Upload -> Sortir ke Folder -> Download ZIP</p>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+            <div class="bg-gray-800 p-4 rounded-xl border border-gray-700">
+                <p class="text-sm mb-2 font-bold text-gray-300">1. Upload Foto</p>
+                <input type="file" id="fileInput" multiple accept="image/*" class="block w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700 cursor-pointer">
+            </div>
+            
+            <div class="bg-gray-800 p-4 rounded-xl border border-gray-700">
+                <p class="text-sm mb-2 font-bold text-gray-300">2. Tambah Kategori Folder</p>
+                <div class="flex gap-2">
+                    <input type="text" id="folderName" placeholder="Nama folder..." class="bg-gray-700 p-2 rounded flex-1 outline-none text-sm">
+                    <button onclick="addFolder()" class="bg-green-600 px-4 py-2 rounded text-sm hover:bg-green-700 font-bold">Tambah</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="gallery" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+            </div>
+
+        <div id="downloadSection" class="fixed bottom-8 right-8 hidden">
+            <button onclick="downloadZip()" class="bg-yellow-500 hover:bg-yellow-600 text-black font-black py-4 px-8 rounded-full shadow-2xl transition transform hover:scale-105 flex items-center gap-2">
+                <span>📦 DOWNLOAD (.ZIP)</span>
+                <span id="countBadge" class="bg-black text-white text-xs px-2 py-1 rounded-full">0</span>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        let photos = [];
+        let folders = ['Liburan', 'Kerja', 'Random'];
+
+        const fileInput = document.getElementById('fileInput');
+        const gallery = document.getElementById('gallery');
+        const downloadSection = document.getElementById('downloadSection');
+        const countBadge = document.getElementById('countBadge');
+
+        fileInput.addEventListener('change', async (e) => {
+            const files = Array.from(e.target.files);
+            
+            for (const file of files) {
+                const dataUrl = await readFileAsDataURL(file);
+                photos.push({
+                    id: Date.now() + Math.random(),
+                    name: file.name,
+                    data: dataUrl,
+                    blob: file,
+                    category: 'Random'
+                });
+            }
+            renderGallery();
+        });
+
+        // Helper biar nunggu file selesai dibaca baru nampil
+        function readFileAsDataURL(file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = (e) => resolve(e.target.result);
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function addFolder() {
+            const input = document.getElementById('folderName');
+            if(input.value.trim()) {
+                folders.push(input.value.trim());
+                input.value = '';
+                renderGallery();
+            }
+        }
+
+        function deletePhoto(id) {
+            photos = photos.filter(p => p.id !== id);
+            renderGallery();
+        }
+
+        function updateCategory(id, newCategory) {
+            const index = photos.findIndex(p => p.id === id);
+            if(index !== -1) photos[index].category = newCategory;
+        }
+
+        function renderGallery() {
+            gallery.innerHTML = '';
+            
+            if(photos.length > 0) {
+                downloadSection.classList.remove('hidden');
+                countBadge.innerText = photos.length;
+            } else {
+                downloadSection.classList.add('hidden');
+            }
+
+            photos.forEach((photo) => {
+                const card = document.createElement('div');
+                card.className = "bg-gray-800 rounded-lg overflow-hidden border border-gray-700 relative group";
+                card.innerHTML = `
+                    <button onclick="deletePhoto(${photo.id})" class="absolute top-1 right-1 bg-red-600 text-white w-6 h-6 rounded-full text-xs opacity-0 group-hover:opacity-100 transition shadow-lg">✕</button>
+                    <div class="h-32 md:h-40 overflow-hidden bg-black flex items-center justify-center">
+                        <img src="${photo.data}" class="w-full h-full object-cover">
+                    </div>
+                    <div class="p-2">
+                        <select onchange="updateCategory(${photo.id}, this.value)" class="w-full bg-gray-900 text-[10px] md:text-xs p-1 rounded border border-gray-600 outline-none">
+                            ${folders.map(f => `<option value="${f}" ${photo.category === f ? 'selected' : ''}>${f}</option>`).join('')}
+                        </select>
+                    </div>
+                `;
+                gallery.appendChild(card);
+            });
+        }
+
+        async function downloadZip() {
+            const zip = new JSZip();
+            photos.forEach(photo => {
+                // Masukin ke folder sesuai kategori
+                zip.folder(photo.category).file(photo.name, photo.blob);
+            });
+            
+            const content = await zip.generateAsync({type: "blob"});
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(content);
+            link.download = "hasil_sortir_foto.zip";
+            link.click();
+        }
+    </script>
+</body>
+</html>
